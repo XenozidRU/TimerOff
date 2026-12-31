@@ -24,6 +24,8 @@ namespace TimerOff2
         public static readonly Color RedHover    = Color.FromArgb(0xF0, 0x5A, 0x5F);
         public static readonly Color Green       = Color.FromArgb(0x30, 0xA4, 0x6C);
         public static readonly Color GreenHover  = Color.FromArgb(0x3A, 0xB8, 0x7A);
+        public static readonly Color Orange      = Color.FromArgb(0xFF, 0xA2, 0x4D);
+        public static readonly Color OrangeHover = Color.FromArgb(0xFF, 0xB2, 0x66);
         public static readonly Color Chip        = Color.FromArgb(0x1E, 0x25, 0x32);
         public static readonly Color ChipHover   = Color.FromArgb(0x28, 0x31, 0x42);
         public static readonly Color ChipText    = Color.FromArgb(0xC7, 0xD0, 0xE0);
@@ -431,7 +433,8 @@ namespace TimerOff2
         // состояние
         private State _state = State.Idle;
         private bool _timerMode = true;          // true = обратный отсчёт, false = точное время
-        private int _durationMin = 1;            // длительность отсчёта (мин)
+        private int _durationMin = 1;            // длительность отсчёта (мин); по умолчанию 00:01:00
+        private int _stepMinutes = 1;            // шаг кнопок +/− (мин), задаётся выбранным чипом
         private DateTime _deadline;
         private double _totalSeconds;
         private int _timeHours = -1, _timeMinutes = -1; // последний валидный ввод
@@ -633,7 +636,8 @@ namespace TimerOff2
                 chip.HoverColor = Pal.ChipHover;
                 chip.NormalTextColor = Pal.ChipText;
                 int preset = PRESETS[i];
-                chip.Click += delegate { SetDuration(preset); };
+                // чип выбирает ТОЛЬКО шаг для +/− и подсвечивается; значение таймера не меняет
+                chip.Click += delegate { _stepMinutes = preset; UpdateDurationUi(); };
                 _chipsArray[i] = chip;
                 _chips.Controls.Add(chip);
             }
@@ -661,8 +665,8 @@ namespace TimerOff2
             _offButton.Bounds = new Rectangle(Ui.S(24), Ui.S(542), Ui.S(210), Ui.S(64));
             _offButton.Radius = Ui.S(14);
             _offButton.Font = Ui.F(Ui.UIBold, 19f, FontStyle.Regular);
-            _offButton.BaseColor = Pal.Red;
-            _offButton.HoverColor = Pal.RedHover;
+            _offButton.BaseColor = Pal.Orange;
+            _offButton.HoverColor = Pal.OrangeHover;
             _offButton.NormalTextColor = Color.White;
             _offButton.GlyphPower = true;
             _offButton.Click += delegate { StartCountdown(); };
@@ -673,8 +677,8 @@ namespace TimerOff2
             _cancelButton.Bounds = new Rectangle(Ui.S(246), Ui.S(542), Ui.S(210), Ui.S(64));
             _cancelButton.Radius = Ui.S(14);
             _cancelButton.Font = Ui.F(Ui.UIBold, 15f, FontStyle.Regular);
-            _cancelButton.BaseColor = Pal.Green;
-            _cancelButton.HoverColor = Pal.GreenHover;
+            _cancelButton.BaseColor = Pal.Red;
+            _cancelButton.HoverColor = Pal.RedHover;
             _cancelButton.NormalTextColor = Color.White;
             _cancelButton.Click += delegate { CancelShutdown(); };
             Controls.Add(_cancelButton);
@@ -834,9 +838,9 @@ namespace TimerOff2
             _timeHint.Text = "выключение " + day + " в " + t.ToString("HH:mm");
         }
 
-        private void StepDuration(int deltaMinutes)
+        private void StepDuration(int direction)
         {
-            SetDuration(_durationMin + deltaMinutes);
+            SetDuration(_durationMin + direction * _stepMinutes);
         }
 
         private void SetDuration(int minutes)
@@ -857,7 +861,7 @@ namespace TimerOff2
             {
                 RoundButton chip = _chipsArray[i];
                 if (chip == null) continue;
-                if (PRESETS[i] == _durationMin)
+                if (PRESETS[i] == _stepMinutes)
                 {
                     chip.BaseColor = Pal.Accent;
                     chip.HoverColor = Pal.AccentHover;
